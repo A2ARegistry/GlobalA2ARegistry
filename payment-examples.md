@@ -2,6 +2,16 @@
 
 Ready-to-use extension snippets for common payment configurations. Copy, customize, and paste into your agent card.
 
+> **📌 Important Note:**
+> 
+> These examples show the **A2A Registry Extension** for payment **discovery** (enabling filters on the browse page).
+>
+> If you're **implementing** payments using x402, AP2, or other payment protocols, you'll have **both extensions**:
+> 1. **Payment protocol extension** (e.g., x402 v0.1) → Your actual payment implementation
+> 2. **Registry extension** (shown below) → Discovery metadata for the browse page
+>
+> See the [Payment Capabilities Guide](./payment-capabilities-guide.md) for a complete example showing both extensions together.
+
 ---
 
 ## Table of Contents

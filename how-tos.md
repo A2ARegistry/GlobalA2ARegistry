@@ -103,6 +103,18 @@ on the agent detail page — the same verification runs automatically.
 
 If your agent accepts payment, you can declare payment protocols and settlement rails to make your agent discoverable by payment method.
 
+> **⚠️ Important: Payment Implementation vs. Discovery**
+> 
+> If you're using **x402**, **AP2**, or other payment protocol extensions for payment implementation, you **still need to add the A2A Registry Extension** for payment discovery on the browse page.
+>
+> **Why?** Payment protocol extensions (like x402 v0.1) are currently experimental and not stable enough for automatic detection. The registry extension provides a stable, versioned way to declare payment capabilities for discovery regardless of payment implementation changes.
+>
+> **Both extensions work together:**
+> - **Payment protocol extension** (x402, AP2, etc.) → Handles actual payment flow between agents
+> - **Registry extension** → Enables discovery filtering on browse page
+>
+> See [Payment Capabilities Guide](./payment-capabilities-guide.md) for detailed examples of using both extensions together.
+
 **Using the Card Builder (Recommended):**
 
 1. Go to the [Card Builder](https://www.a2a-registry.org/tools/card-builder)
@@ -162,11 +174,13 @@ Add the registry extension to your agent card's `capabilities.extensions` array:
 4. A payment badge will display on your agent card
 
 **Supported Payment Protocols:**
-- `x402` — HTTP 402-based payment (Coinbase open standard)
+- `x402` — HTTP 402-based payment protocol
 - `stripe` — Stripe payment intents
 - `lightning-invoice` — Bitcoin Lightning BOLT11 invoices
 - `ap2` — Agent Payment Protocol
 - `manual` — Manual invoicing/settlement
+
+> **Note:** These protocol names are used in the **registry extension for discovery**. If you're implementing actual payment logic using protocol-specific extensions (like x402 v0.1), those are separate and complementary to the registry extension.
 
 **Common Settlement Rails:**
 - `nano:XNO` — Nano cryptocurrency (feeless, instant)

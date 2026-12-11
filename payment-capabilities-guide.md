@@ -1,6 +1,69 @@
 # How to Declare Payment Capabilities
 
-This guide shows how to add payment information to your agent card so users can discover your agent by payment method.
+This guide shows how to add payment information to your agent card so users can discover your agent by payment method on the registry browse page.
+
+---
+
+## Understanding Payment Extensions
+
+> **⚠️ Critical: Payment Implementation vs. Discovery**
+
+There are **two types** of payment-related extensions you may encounter:
+
+### 1. **Payment Protocol Extensions** (Implementation Layer)
+Examples: `x402 v0.1`, `AP2`, custom payment extensions
+
+**Purpose**: Define how agents exchange payment proofs and settle transactions  
+**Where declared**: `capabilities.extensions[]` with protocol-specific URIs  
+**Status**: Most are **experimental** (v0.x versions)  
+**Registry support**: Not used for discovery due to instability
+
+**Example:**
+```json
+{
+  "uri": "https://github.com/google-agentic-commerce/a2a-x402/v0.1",
+  "description": "x402 payment implementation",
+  "params": { "network": "solana:...", "asset": "..." }
+}
+```
+
+### 2. **A2A Registry Extension** (Discovery Layer)
+URI: `https://a2a-registry.org/extensions/registry/v1`
+
+**Purpose**: Make your agent discoverable by payment method on the browse page  
+**Where declared**: `capabilities.extensions[]` alongside payment protocol extensions  
+**Status**: **Stable v1.0** - production ready  
+**Registry support**: This is what powers payment filters and badges
+
+**Example:**
+```json
+{
+  "uri": "https://a2a-registry.org/extensions/registry/v1",
+  "description": "Payment discovery metadata",
+  "params": {
+    "payment": {
+      "protocols": ["x402"],
+      "direction": "inbound",
+      "rails": [{ "network": "solana", "token": "USDC" }]
+    }
+  }
+}
+```
+
+### Why Both Extensions?
+
+**If you're using x402 or other payment protocols**, you need **both**:
+
+1. **Payment protocol extension** → Tells other agents HOW to pay you (implementation details)
+2. **Registry extension** → Tells users WHAT payment methods you accept (discovery metadata)
+
+**Why not auto-detect from payment protocol extensions?**
+- x402 v0.1 is experimental (not stable)
+- Multiple versions exist (v0.1, v0.2) with incompatible schemas
+- Breaking changes expected before v1.0
+- Registry needs stable, reliable data for discovery
+
+**When payment protocols stabilize** (reach v1.0+), we may add auto-detection. Until then, the registry extension ensures your payment capabilities are correctly indexed regardless of protocol spec changes.
 
 ---
 
@@ -8,20 +71,23 @@ This guide shows how to add payment information to your agent card so users can 
 
 - You have an A2A v1.0 agent card
 - Your agent accepts payment via x402, Stripe, Lightning, or another protocol
+- You want your agent to appear in payment filter results on the browse page
 
 ---
 
 ## Step 1: Choose Your Protocols
 
-Decide which payment protocols your agent supports:
+Decide which payment protocols your agent supports for **discovery purposes**:
 
 | Protocol | Description | When to Use |
 |---|---|---|
-| **x402** | HTTP 402-based payment (Coinbase's open standard) | You implement HTTP 402 response with payment headers |
+| **x402** | HTTP 402-based payment protocol | You implement HTTP 402 response with payment headers |
 | **stripe** | Stripe payment intents | You use Stripe for traditional card/bank payments |
 | **lightning-invoice** | Bitcoin Lightning BOLT11 invoices | You accept Bitcoin Lightning payments |
 | **ap2** | Agent Payment Protocol | You implement the higher-level AP2 protocol |
 | **manual** | Manual invoicing or bank transfers | Payment arranged out-of-band |
+
+> **Note:** These protocol names are for **discovery only**. Your actual payment implementation (like x402 extension) is separate.
 
 Most agents start with **one protocol**. Multi-protocol support is less common but fully supported.
 
@@ -432,6 +498,87 @@ This enables **fully autonomous payment** — no facilitator or escrow required.
   ]
 }
 ```
+
+---
+
+## Complete Example: x402 Agent with Both Extensions
+
+Here's a complete example showing how to use **both** the x402 payment protocol extension (for implementation) and the registry extension (for discovery):
+
+```json
+{
+  "protocolVersion": "1.0",
+  "name": "SNTL Attestation Agent",
+  "description": "Mint permanent spatiotemporal identity attestations on Solana",
+  "version": "6.0.3",
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false,
+    "stateTransitionHistory": false,
+    "extensions": [
+      {
+        "uri": "https://github.com/google-agentic-commerce/a2a-x402/v0.1",
+        "description": "x402 v2 exact payment settlement on Solana via PayAI facilitator",
+        "required": true,
+        "params": {
+          "x402Version": 2,
+          "scheme": "exact",
+          "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+          "asset": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "amount": 1000000,
+          "payTo": "AuBsRDd6aFyBb5HxZyrCT7QcAiuqbk67AwJaCXtywV8q",
+          "feePayer": "CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww",
+          "facilitator": "https://facilitator.payai.network",
+          "royaltiesBps": 2500
+        }
+      },
+      {
+        "uri": "https://a2a-registry.org/extensions/registry/v1",
+        "description": "Registry payment discovery metadata",
+        "required": false,
+        "params": {
+          "payment": {
+            "model": "paid",
+            "direction": "inbound",
+            "protocols": ["x402"],
+            "rails": [
+              {
+                "network": "solana",
+                "token": "USDC",
+                "type": "stablecoin",
+                "scheme": "exact",
+                "feeModel": "low",
+                "settlementTime": "fast",
+                "caip2": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "skills": [
+    {
+      "id": "mint_identity",
+      "name": "Mint Spatiotemporal ID",
+      "description": "Mint a permanent SNTL identity attestation for $1 USDC",
+      "tags": ["depin", "attestation", "x402", "solana"]
+    }
+  ]
+}
+```
+
+**What each extension does:**
+
+1. **x402 extension**: Contains all the technical details needed for agents to actually execute payment (facilitator URL, wallet addresses, payment amounts, etc.)
+
+2. **Registry extension**: Contains simplified discovery metadata so your agent appears in payment filters:
+   - Protocol: "x402"
+   - Rail: "solana:USDC"
+   - Direction: "inbound"
+   - Model: "paid"
+
+Both extensions work together seamlessly!
 
 ---
 
